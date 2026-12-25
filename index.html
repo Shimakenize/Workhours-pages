@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>勤怠の記録</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ff4a1c'/%3E%3Cpath d='M16 8v9l6 4' fill='none' stroke='%2314110f' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@600;800&family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#14110f,#f6f1ee);--sub:light-dark(#69625d,#b0a59e);--line:light-dark(#e3dfdc,#332b27);--soft:light-dark(#f4f2f0,#1f1815);--red:#ff4a1c;--redtext:light-dark(#c22f08,#ff7a56);--num:"Sofia Sans Condensed","Noto Sans JP",sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:0;background:none;border-radius:8px;padding:0 14px}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+h1,h2,p,dl,dd{margin:0}
+/* 打刻 */
+#punch{--f:#fff;--b:#14110f;--mark:var(--red);--btn:var(--red);--btnink:#14110f;background:var(--b);color:var(--f);padding:12px max(5vw,16px) 28px;transition:background-color .35s}
+#punch[data-s=work]{--f:#14110f;--b:#ff4a1c;--mark:#14110f;--btn:#14110f;--btnink:#fff}
+#punch[data-s=done],#punch[data-s=off]{--f:var(--ink);--b:light-dark(#ebe7e4,#241c18)}
+:root #punch[data-s=idle]{--b:light-dark(#14110f,#29201c)}
+header{display:flex;align-items:center;gap:8px}
+h1{font-size:16px;font-weight:700;margin-right:auto}
+.wrap{max-width:560px;margin:auto}
+.state{display:flex;justify-content:space-between;gap:12px;margin-top:20px;font-weight:500}
+#clock{font:800 clamp(104px,33vw,188px)/.86 var(--num);font-variant-numeric:tabular-nums;letter-spacing:-.02em;margin:10px 0 18px -4px}
+#track{position:relative;height:46px}
+#track i{position:absolute;top:0;height:18px;background:color-mix(in srgb,var(--f) 16%,transparent);left:0;right:0;border-radius:3px}
+#track b{position:absolute;top:0;height:18px;background:var(--mark);border-radius:3px;min-width:3px}
+#track u{position:absolute;top:-5px;height:28px;width:2px;background:var(--f)}
+#track span{position:absolute;top:24px;transform:translateX(-50%);font:600 15px/1.2 var(--num)}
+#go{display:block;width:100%;min-height:88px;border-radius:14px;background:var(--btn);color:var(--btnink);font-size:30px;font-weight:700;letter-spacing:.12em;margin-top:10px;transition:transform .1s}
+#go:active{transform:scale(.985)}
+#result{display:flex;flex-wrap:wrap;align-items:end;gap:6px 28px;margin-top:6px}
+#result strong{display:block;font:800 44px/1 var(--num);font-variant-numeric:tabular-nums}
+#result small{font-size:14px}
+#result button{margin-left:auto;border:1.5px solid currentColor}
+.row{display:flex;align-items:center;gap:12px;margin-top:16px}
+.row>span{flex:none;width:3em;font-size:14px;font-weight:500}
+.seg{display:flex;flex:1;gap:3px;padding:3px;border-radius:10px;background:color-mix(in srgb,currentColor 13%,transparent)}
+.seg button{flex:1;padding:0 2px;font-size:15px;font-weight:500;border-radius:8px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--f,var(--ink));color:var(--b,var(--bg));font-weight:700}
+#warn{display:block;width:100%;text-align:left;margin-top:16px;padding:10px 14px;background:color-mix(in srgb,currentColor 13%,transparent);font-size:15px;font-weight:500;text-decoration:underline;text-underline-offset:4px}
+#msg{margin-top:16px;font-size:15px}
+/* 月 */
+main{padding:14px max(2.5vw,10px) 84px}
+.mon{display:flex;align-items:center;gap:4px}
+.mon h2{font-size:24px;line-height:1.2;margin-right:auto}
+.mon h2 small{display:block;font-size:13px;font-weight:400;color:var(--sub);margin-top:2px}
+.sq{width:44px;padding:0;background:var(--soft);display:grid;place-items:center}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+dl{display:grid;grid-template-columns:3fr 5fr 4fr 3fr;gap:10px;margin:10px 0}
+dt{font-size:13px;line-height:1.3;color:var(--sub)}
+dd{font:800 26px/1 var(--num);font-variant-numeric:tabular-nums}dd small{font:500 13px/1 "Noto Sans JP",sans-serif;margin-left:2px}
+.bar{display:flex;gap:8px;justify-content:space-between;margin-bottom:10px}
+.bar .seg{flex:0 1 190px;background:var(--soft)}.bar .seg button{min-height:38px}
+#mark{white-space:nowrap;background:var(--soft);font-size:14px;font-weight:500;padding:0 12px}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--red);margin:0;flex:none}
+.chk{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:8px;font-size:15px}
+.tag{display:inline-block;font-size:13px;font-weight:700;line-height:1;padding:3px 4px;border-radius:4px;background:var(--red);color:#14110f;white-space:nowrap}
+.miss{color:var(--redtext);font-weight:700}
+.t2 b{display:block;font-weight:600;white-space:nowrap}.y,.d .w{font:500 13px/1 "Noto Sans JP",sans-serif}.c i{display:none;font-style:normal}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:solid var(--line);border-width:0 0 1px 1px}
+.cal>span:not(.g){font-size:13px;text-align:center;color:var(--sub);border-bottom:2px solid var(--ink);margin-left:-1px;padding-bottom:2px}
+.cal>span:first-child:not(.g){color:var(--redtext)}
+.cal>.g{border:solid var(--line);border-width:1px 1px 0 0;background:var(--soft)}
+.c{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:clamp(86px,calc((100dvh - 284px)/var(--w)),126px);padding:24px 0 4px;border:solid var(--line);border-width:1px 1px 0 0;border-radius:0;font:600 18px/1.1 var(--num);font-variant-numeric:tabular-nums;overflow:hidden}
+.c:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}.c:focus-visible{outline-offset:-3px}
+.c u{position:absolute;top:4px;left:4px;font-size:15px;line-height:1.2;text-decoration:none;padding:0 4px;border-radius:4px}
+.c.h u{color:var(--redtext)}.c.sa u{color:var(--sub)}.c.t u{background:var(--ink);color:var(--bg)}
+.c svg{position:absolute;top:4px;right:3px;width:17px;height:17px;stroke-width:3;color:var(--redtext)}
+.c small,.c q{font:400 13px/1.2 "Noto Sans JP",sans-serif;color:var(--sub);quotes:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.c q{display:none;padding:0 6px}.c.off{background:color-mix(in srgb,var(--red) 13%,var(--bg))}
+.c .miss{color:var(--redtext);font-weight:700}
+.c.dn{color:var(--sub)}
+.head,.d{display:grid;grid-template-columns:62px 50px minmax(0,1fr) minmax(0,1.1fr) minmax(0,.9fr) minmax(0,1fr) 40px;align-items:center;text-align:right;column-gap:3px}
+.head{font-size:13px;color:var(--sub);padding-bottom:4px;border-bottom:2px solid var(--ink)}
+.head :first-child,.d .n{text-align:left}.head :nth-child(2),.d :nth-child(2),.head :last-child{text-align:center}
+.d{position:relative;border-bottom:1px solid var(--line);min-height:36px;font:600 19px/1 var(--num);font-variant-numeric:tabular-nums}
+.d>button{position:absolute;inset:0 42px 0 0;border-radius:4px;min-height:0}
+.d>button:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.d .n{white-space:nowrap}.d .n small{font:500 13px/1 "Noto Sans JP",sans-serif;margin-left:4px}
+.d.h .n{color:var(--redtext)}.d.sa .n{color:var(--sub)}.d.t{background:var(--soft)}.d.dn{color:var(--sub)}
+.d .miss{font-size:14px}.d label{display:grid;place-items:center;height:36px}
+.d p{grid-column:3/-1;text-align:left;font:400 13px/1.3 "Noto Sans JP",sans-serif;color:var(--sub);padding-bottom:5px;overflow-wrap:anywhere}
+#tabs{position:fixed;z-index:5;inset:auto 0 0;display:flex;background:var(--bg);border-top:1px solid var(--line);padding:4px max(5vw,16px) max(4px,env(safe-area-inset-bottom));gap:8px}
+#tabs button{flex:1;min-height:52px;font-weight:700;color:var(--sub)}#tabs button[aria-pressed=true]{color:var(--ink);background:var(--soft)}
+@media(max-width:959px){body{padding-bottom:62px}body[data-v=month] #punch,body:not([data-v=month]) main{display:none}body:not([data-v=month]) #punch{min-height:calc(100dvh - 62px)}main{padding-bottom:16px}}
+@media(min-width:620px){.c q{display:block}.c{font-size:20px}.c i{display:inline}}
+/* ログイン */
+body[data-auth=out]>:not(#login):not(#toast){display:none!important}body:not([data-auth=out]) #login{display:none}
+body[data-auth=out]{display:block;padding:0}
+#login{min-height:100dvh;background:#ff4a1c;color:#14110f;padding:24px max(6vw,20px);display:grid;align-content:center;justify-items:center}
+#login>div{width:min(400px,100%)}
+#login h1{font-size:34px;line-height:1.15;margin:0 0 6px}
+#login svg{width:84px;height:84px;stroke-width:1.6;margin-bottom:22px;display:block}
+#gbtn{min-height:44px;margin-top:26px;color-scheme:light}
+#login details{margin-top:28px;font-size:15px}#login summary{min-height:44px;display:flex;align-items:center;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
+#cf{display:flex;gap:8px;margin-top:8px}#cf input{flex:1;height:50px;border:0;border-radius:8px;padding:0 14px;background:#fff;color:#14110f;font-size:20px;letter-spacing:.12em}#cf button{background:#14110f;color:#fff;font-weight:700}
+#lmsg{margin-top:16px;font-weight:700;min-height:1.6em}
+.set{margin-top:18px;padding-top:6px;border-top:1px solid var(--line);font-size:15px}.set button,.set a{display:flex;align-items:center;width:100%;min-height:44px;padding:0;color:inherit;text-align:left;text-decoration:underline;text-underline-offset:4px}
+#code{font:800 40px/1.2 var(--num);letter-spacing:.08em}
+.set small{color:var(--sub);font-size:13px}
+/* ダイアログ */
+dialog{width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);border:0;border-radius:18px;padding:22px;background:var(--bg);color:var(--ink);overflow:auto}
+dialog::backdrop{background:#0009}
+dialog h2{font-size:22px;margin-bottom:14px}
+.f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.f label,.fl{font-size:14px;font-weight:500;display:block}
+.f input,.fl input,.fl select{display:block;width:100%;height:50px;margin-top:4px;padding:0 12px;border:1px solid var(--sub);border-radius:8px;background:var(--bg);font-size:18px}
+.fl{margin-top:14px}
+#calc{min-height:1.6em;margin-top:12px;font-weight:700;font-size:15px}#calc.bad{color:var(--redtext)}
+.act{display:flex;gap:8px;margin-top:16px}.act .pri{background:var(--ink);color:var(--bg);font-weight:700;flex:1}.act button{background:var(--soft)}
+#toast{position:fixed;z-index:9;left:50%;bottom:calc(74px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);display:flex;align-items:center;gap:8px;background:var(--ink);color:var(--bg);border-radius:12px;padding:6px 8px 6px 16px;font-size:15px;box-shadow:0 6px 24px #0005}
+#toast button{color:light-dark(#ff8a68,#b52c07);font-weight:700;white-space:nowrap}
+@media(min-width:960px){
+ body{display:grid;grid-template-columns:minmax(380px,42vw) minmax(0,1fr)}
+ #punch{position:sticky;top:0;height:100vh;overflow:auto;padding-inline:32px}
+ #clock{font-size:clamp(120px,15.5vw,210px)}.state{margin-top:8vh}
+ main{padding:16px 24px 24px}main>*{max-width:900px;margin-inline:auto}#tabs{display:none}#toast{bottom:16px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<div id="login"><div>
+<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6.5l4 2.5"/></svg>
+<h1>勤怠の記録</h1><p>許可されたGoogleアカウントでログインしてください。</p>
+<div id="gbtn"></div>
+<details id="cd"><summary>ログインコードを使う</summary><p>ログイン済みの画面の「設定」で出したコードを入れます。</p><form id="cf"><input id="cc" inputmode="numeric" autocomplete="one-time-code" maxlength="9" aria-label="ログインコード"><button>ログイン</button></form></details>
+<p id="lmsg" role="status"></p></div></div>
+<section id="punch" data-s="idle" aria-label="今日の打刻">
+<header><h1>勤怠の記録</h1><button id="setb">設定</button></header>
+<div class="wrap">
+<div class="state"><span id="day"></span><span id="st"></span></div>
+<div id="clock">0:00</div>
+<div id="track" aria-hidden="true"></div>
+<button id="go" disabled>開始</button>
+<div id="result" hidden></div>
+<div class="row" id="brow" hidden><span>休憩</span><div class="seg" id="bseg"></div></div>
+<div class="row"><span>区分</span><div class="seg" id="lseg"></div></div>
+<button id="warn" hidden></button>
+<p id="msg" role="status">記録を読み込んでいます</p>
+</div></section>
+<main>
+<div class="mon"><h2 id="mt"></h2><button id="now">今月</button><button class="sq" id="prev" aria-label="前の月"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="sq" id="next" aria-label="次の月"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+<dl id="sum"></dl>
+<div class="bar"><div class="seg" id="vseg"></div><button id="mark">すべて登録済みに</button></div>
+<div id="list"></div>
+</main>
+<nav id="tabs"><button data-v="punch">打刻</button><button data-v="month">月</button></nav>
+<dialog id="ed" aria-labelledby="edt"><form id="ef"><h2 id="edt"></h2>
+<div class="seg" id="eseg"></div>
+<div id="times"><div class="f"><label>開始<input type="time" id="es"></label><label>終了<input type="time" id="ee"></label></div>
+<label class="fl">休憩（分）<input type="number" id="eb" inputmode="numeric" min="0" max="720" step="1"></label></div>
+<label class="fl">備考<input id="en" maxlength="200" autocomplete="off"></label>
+<label class="chk" id="xl"><input type="checkbox" id="ex">会社のシステムに登録済み</label>
+<p id="calc" role="status"></p>
+<div class="act"><button type="button" id="del">記録を消す</button><button type="button" id="can">閉じる</button><button class="pri">保存</button></div></form></dialog>
+<dialog id="sd" aria-labelledby="sdt"><form id="sf"><h2 id="sdt">設定</h2>
+<label class="fl">標準の休憩（分）<input type="number" id="sb" inputmode="numeric" min="0" max="240"></label>
+<p style="font-size:14px;color:var(--sub);margin-top:4px">6時間を超えて勤務した日に、終了時の休憩として入ります。</p>
+<label class="fl">締め日<select id="sc"><option value="0">月末</option><option>10</option><option>15</option><option>20</option><option>25</option></select></label>
+<div class="act"><button type="button" id="sx">閉じる</button><button class="pri">保存</button></div>
+<div class="set"><a id="su" target="_blank" rel="noopener">スプレッドシートを開く</a><button type="button" id="sg">別の画面用のログインコードを出す</button><p id="so" hidden><span id="code"></span><br>5分以内に1回だけ使えます。</p><button type="button" id="sl">ログアウト</button><small id="ver"></small></div></form></dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+window.__CONFIG_URL__ = 'https://script.google.com/macros/s/AKfycbxEZFqGG6iAzMSbhQYsk0JjTJmMrfO3Rn0P8x41DXs5MtC9mPhLXtfPMtGAXddJjG-5SQ/exec';
+</script>
+<script>
+{
+const API=window.__CONFIG_URL__,CLIENT='116867531687-m9v5j4o0scfadp654hjsfuqt2qk9cusi.apps.googleusercontent.com',BUILD='2';
+const $=i=>document.getElementById(i),p2=n=>String(n).padStart(2,'0'),esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const W='日月火水木金土',L={'':'通常',full:'年休',am:'前半休',pm:'後半休'};
+const key=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`,dt=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const add=(k,n)=>{const d=dt(k);d.setDate(d.getDate()+n);return key(d)};
+const hm=m=>`${Math.floor(m/60)}:${p2(m%60)}`,clk=m=>m>=1440?'翌'+hm(m-1440):hm(m),inp=m=>m==null?'':`${p2(Math.floor(m/60)%24)}:${p2(m%60)}`;
+const jd=k=>{const d=dt(k);return`${d.getMonth()+1}月${d.getDate()}日（${W[d.getDay()]}）`};
+const num=v=>typeof v==='number'&&isFinite(v)?v:null;
+let days={},cfg={brk:60,close:0},off=0,ready=false,ed=null,edL='',tt;
+const LS={get(k,d){try{return JSON.parse(localStorage.getItem('wh-'+k))??d}catch{return d}},set(k,v){try{v==null?localStorage.removeItem('wh-'+k):localStorage.setItem('wh-'+k,JSON.stringify(v))}catch{}}};
+let ses=LS.get('ses',null),pend=LS.get('pend',{}),chain=Promise.resolve(),loaded=0,rt;
+
+/* 祝日 */
+const hc={};
+const hol=k=>{const y=+k.slice(0,4);if(!hc[y]){const h={},s=(m,d)=>h[`${y}-${p2(m)}-${p2(d)}`]=1,mon=(m,n)=>s(m,1+(8-new Date(y,m-1,1).getDay())%7+(n-1)*7),q=y-1980;
+ for(const[m,d]of[[1,1],[2,11],[2,23],[4,29],[5,3],[5,4],[5,5],[8,11],[11,3],[11,23]])s(m,d);
+ mon(1,2);mon(7,3);mon(9,3);mon(10,2);
+ s(3,Math.floor(20.8431+.242194*q-Math.floor(q/4)));s(9,Math.floor(23.2488+.242194*q-Math.floor(q/4)));
+ for(const x of Object.keys(h))if(!h[add(x,1)]&&h[add(x,2)]&&dt(x).getDay()!==6)h[add(x,1)]=1;
+ for(const x of Object.keys(h).sort())if(dt(x).getDay()===0){let n=add(x,1);while(h[n])n=add(n,1);h[n]=1}
+ hc[y]=h}return !!hc[y][k]};
+
+const today=()=>key(new Date());
+const nowMin=k=>{const n=new Date();return Math.round((dt(key(n))-dt(k))/864e5)*1440+n.getHours()*60+n.getMinutes()};
+const std=(g,lv)=>lv||g<=360?0:cfg.brk;
+const work=r=>r&&r.start!=null&&r.end!=null?Math.max(0,r.end-r.start-(r.brk||0)):null;
+const open=r=>r&&r.start!=null&&r.end==null;
+/* 日をまたぐ勤務は開始から18時間まで「勤務中」とみなす */
+const active=()=>{const t=today();for(const k of[t,add(t,-1)])if(open(days[k])&&nowMin(k)-days[k].start<1080)return k;return t};
+const norm=o=>({start:num(o.start),end:num(o.end),brk:num(o.brk),leave:L[o.leave]&&o.leave||'',note:typeof o.note==='string'?o.note:'',done:o.done===true});
+const blank=()=>norm({});
+
+function toast(t,label,fn){clearTimeout(tt);const e=$('toast');e.textContent='';const s=document.createElement('span');s.textContent=t;e.append(s);
+ if(label){const b=document.createElement('button');b.textContent=label;b.onclick=()=>{e.hidden=true;fn()};e.append(b)}else{s.style.padding='10px 8px 10px 0'}
+ e.hidden=false;tt=setTimeout(()=>e.hidden=true,label?9000:4000)}
+/* 押した時点で画面と端末に記録し、Driveへは順番に送る。送れなかった分は端末に残して送り直す */
+const n0=()=>Object.keys(pend).length;
+function commit(map,text){if(!ready)return false;const old={};for(const k in map)old[k]=days[k]||null;put(map);toast(text,'元に戻す',()=>put(old));return true}
+function put(map){for(const k in map){if(map[k])days[k]=map[k];else delete days[k];pend[k]=map[k]}LS.set('pend',pend);LS.set('days',days);render();flush()}
+async function api(action,o){const c=new AbortController(),t=setTimeout(()=>c.abort(),30000);
+ try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,session:ses,...o}),signal:c.signal});const j=await r.json();
+  if(!j.ok)throw Object.assign(new Error(j.error),{code:j.error});return j}finally{clearTimeout(t)}}
+const queue=f=>{const p=chain.then(f);chain=p.catch(()=>{});return p};
+const flush=()=>queue(async()=>{clearTimeout(rt);if(!ses||!n0())return status();const sent={...pend};status('保存中');
+ for(const ks=Object.keys(sent);ks.length;){const part={};for(const k of ks.splice(0,50))part[k]=sent[k];await api('save',{days:part});for(const k in part)if(pend[k]===part[k])delete pend[k];LS.set('pend',pend)}
+ status()}).catch(fail);
+function fail(e){if(e.code==='unauthorized')return signOut('ログインの期限が切れました。もう一度ログインしてください。');
+ if(e.code==='bad_request'&&n0()){status('保存できない記録があります。設定からスプレッドシートを確認してください。');return}
+ status(n0()?`${n0()}日分がまだGoogle Driveに保存されていません。端末には残っています。自動で送り直します。`:'Google Driveに接続できません。自動で試し直します。');clearTimeout(rt);rt=setTimeout(()=>ready?flush():load(),15000)}
+const status=t=>{$('msg').textContent=t||(ready?'Google Driveに保存済み':'')};
+const load=()=>queue(async()=>{if(!ses)return;if(!ready)status('記録を読み込んでいます');const j=await api('load'),n={};
+ for(const k in j.days)n[k]=norm(j.days[k]);for(const k in pend){if(pend[k])n[k]=pend[k];else delete n[k]}
+ days=n;cfg={brk:num(j.settings.brk)??60,close:[10,15,20,25].includes(j.settings.close)?j.settings.close:0};if(/^https:\/\/docs\.google\.com\//.test(j.sheetUrl))$('su').href=j.sheetUrl;$('ver').textContent=`画面 ${BUILD}・GAS ${j.version}`;
+ LS.set('days',days);LS.set('cfg',cfg);ready=true;loaded=Date.now();render();status()}).then(()=>{if(n0())return flush()},fail);
+function signOut(t){ses=null;ready=false;LS.set('ses',null);for(const d of document.querySelectorAll('dialog[open]'))d.close();document.body.dataset.auth='out';$('lmsg').textContent=t||'';gsi()}
+function signIn(id){ses=id;LS.set('ses',id);delete document.body.dataset.auth;$('lmsg').textContent='';render();load()}
+const LE={not_allowed:'このアカウントでは使えません。',invalid_code:'コードが違うか、期限が切れています。',too_many:'試した回数が多すぎます。5分後にもう一度お試しください。',invalid_token:'ログインを確認できませんでした。もう一度お試しください。'};
+async function enter(action,o){$('lmsg').textContent='確認しています';try{signIn((await api(action,o)).session)}catch(e){$('lmsg').textContent=LE[e.code]||'接続できませんでした。もう一度お試しください。'}}
+let gs=0;function gsi(){if(gs===2)return;if(window.google?.accounts?.id){gs=2;google.accounts.id.initialize({client_id:CLIENT,callback:r=>enter('login',{idToken:r.credential})});google.accounts.id.renderButton($('gbtn'),{theme:'outline',size:'large',text:'signin_with',locale:'ja',width:280});return}
+ if(gs)return;gs=1;const e=document.createElement('script');e.src='https://accounts.google.com/gsi/client';e.async=true;e.onload=gsi;e.onerror=()=>{gs=0;e.remove();$('lmsg').textContent='Googleのログインボタンを読み込めませんでした。ページを開き直してください。'};document.head.append(e)}
+$('cf').onsubmit=e=>{e.preventDefault();enter('codeLogin',{code:$('cc').value});$('cc').value=''};
+const core=r=>r?[r.start,r.end,r.brk,r.leave,r.note].join('|'):'';
+const patch=(k,o)=>{const a=days[k]||blank(),r={...a,...o};if(core(a)!==core(r))r.done=false;return r.start==null&&r.end==null&&!r.leave&&!r.note?null:r};
+
+function period(o){const n=new Date(),c=cfg.close;let y=n.getFullYear(),m=n.getMonth()+(c&&n.getDate()>c?1:0)+o;const a=c?new Date(y,m-1,c+1):new Date(y,m,1),b=c?new Date(y,m,c):new Date(y,m+1,0),mid=new Date(y,m,1),ks=[];
+ for(let k=key(a),e=key(b);k<=e;k=add(k,1))ks.push(k);return{ks,y:mid.getFullYear(),m:mid.getMonth()+1}}
+
+const seg=(el,items,cur,fn)=>{const f=el.contains(document.activeElement)?document.activeElement.dataset.v:null;el.innerHTML=items.map(([v,t])=>`<button type="button" data-v="${v}" aria-pressed="${String(v)===String(cur)}">${t}</button>`).join('');for(const b of el.children){b.onclick=()=>fn(b.dataset.v);if(b.dataset.v===f)b.focus()}};
+
+let minute='';
+function tick(force){const n=new Date(),t=`${n.getHours()}:${p2(n.getMinutes())}`;if(t===minute&&!force)return;const roll=minute&&t==='0:00';minute=t;$('clock').textContent=t;
+ const k=active(),r=days[k],nm=nowMin(k);
+ if(open(r)&&k)$('st').textContent=`${clk(r.start)}から ${hm(Math.max(0,nm-r.start))}経過`;
+ let a=r&&r.start!=null?r.start:nm,z=r&&r.end!=null?r.end:nm;const lo=Math.floor(Math.min(480,a-30)/120)*120,hi=Math.ceil(Math.max(1200,z+30,nm)/120)*120,x=m=>(m-lo)/(hi-lo)*100,step=hi-lo>960?240:120;
+ let h='<i></i>';if(r&&r.start!=null)h+=`<b style="left:${x(a)}%;width:${Math.max(0,x(z)-x(a))}%"></b>`;h+=`<u style="left:${x(nm)}%"></u>`;
+ for(let m=lo+step;m<hi;m+=step)h+=`<span style="left:${x(m)}%">${m/60%24}</span>`;$('track').innerHTML=h;
+ if(roll||(!force&&k!==shown))render()}
+let shown='';
+function panel(){const k=active(),r=days[k]||blank(),s=r.leave==='full'?'off':open(r)?'work':r.end!=null?'done':'idle';shown=k;
+ $('punch').dataset.s=s;$('day').textContent=jd(k);if(s!=='work')$('st').textContent={off:'年休',done:'勤務終了',idle:'勤務前'}[s];
+ const g=$('go');g.hidden=s==='off'||s==='done';g.textContent=s==='work'?'終了':'開始';g.disabled=!ready;
+ const R=$('result');R.hidden=!g.hidden;
+ if(s==='done')R.innerHTML=`<div><small>勤務</small><strong>${clk(r.start)}–${clk(r.end)}</strong></div><div><small>実働</small><strong>${hm(work(r))}</strong></div><button>修正</button>`;
+ if(s==='off')R.innerHTML='<div><small>今日の勤務</small><strong>年休</strong></div><button>修正</button>';
+ if(!R.hidden)R.querySelector('button').onclick=()=>edit(k);
+ $('brow').hidden=r.start==null||s==='off';
+ const cur=r.brk??std(Math.max(361,nowMin(k)-r.start),r.leave),opt=[...new Set([0,30,45,60,cfg.brk,cur])].sort((a,b)=>a-b);
+ seg($('bseg'),opt.map(v=>[v,v?v+'分':'なし']),cur,v=>commit({[k]:patch(k,{brk:+v})},+v?`休憩を${v}分にしました`:'休憩をなしにしました'));
+ seg($('lseg'),Object.entries(L),r.leave,v=>{if(v===r.leave)return;commit({[k]:patch(k,v==='full'?{leave:v,start:null,end:null,brk:null}:{leave:v})},`${L[v]}にしました`)});
+ for(const b of document.querySelectorAll('#bseg button,#lseg button'))b.disabled=!ready;
+ const miss=Object.keys(days).filter(d=>d!==k&&open(days[d])).sort().pop(),w=$('warn');w.hidden=!miss;if(miss){w.textContent=`${jd(miss)}の終了時刻が未入力です。入力する`;w.onclick=()=>edit(miss)}
+ tick(true)}
+
+const full=r=>r&&(r.leave==='full'||r.start!=null&&r.end!=null||(r.leave&&r.start==null));
+const mode=()=>{try{return localStorage.getItem('wh-view')==='list'?'list':'cal'}catch{return vm}};let vm='cal';
+const CK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l5 5 9-11"/></svg>';
+function month(){const P=period(off),t=today();$('mt').innerHTML=`${P.y}年${P.m}月${cfg.close?'度':''}${cfg.close?`<small>${jd(P.ks[0])}から${jd(P.ks[P.ks.length-1])}</small>`:''}`;$('now').hidden=off===0;
+ let n=0,w=0,l=0,u=0;for(const k of P.ks){const r=days[k];if(!r)continue;if(r.start!=null)n++;w+=work(r)||0;l+=r.leave==='full'?1:r.leave?.5:0;if(full(r)&&!r.done)u++}
+ $('sum').innerHTML=[['出勤',n+'日'],['実働',hm(w)],['年休',l+'日'],['未登録',u+'日']].map(([a,b])=>`<div><dt>${a}</dt><dd>${b.replace('日','<small>日</small>')}</dd></div>`).join('');
+ $('mark').disabled=!u||!ready;const md=mode();
+ seg($('vseg'),[['cal','カレンダー'],['list','一覧']],md,v=>{vm=v;try{localStorage.setItem('wh-view',v)}catch{}month()});
+ const f=document.activeElement?.dataset?.f;
+ const info=k=>{const r=days[k],d=dt(k),wd=d.getDay(),h=hol(k);return{r,d,wd,h,x:work(r),lost:open(r)&&k!==active(),cls:(h||wd===0?' h':wd===6?' sa':'')+(k===t?' t':'')+(r?.done?' dn':'')}};
+ const brk=r=>r.end==null?'':r.brk?r.brk+'<span class="w">分</span>':'<span class="w">なし</span>',ck=m=>clk(m).replace('翌','<span class="y">翌</span>');
+ if(md==='cal'){const lead=dt(P.ks[0]).getDay(),tail=(7-(lead+P.ks.length)%7)%7;
+  $('list').innerHTML=`<div class="cal" style="--w:${(lead+P.ks.length+tail)/7}">${[...W].map(c=>`<span>${c}</span>`).join('')}${'<span class="g"></span>'.repeat(lead)}${P.ks.map((k,i)=>{const{r,d,cls,lost}=info(k);let m='';
+   if(r){if(r.leave)m+=`<span class="tag">${L[r.leave]}</span>`;
+    if(r.start!=null)m+=`<span class="t2"><b>${clk(r.start)}</b>${r.end!=null?`<b>${ck(r.end)}</b>`:''}</span>`+(lost?'<small class="miss">未入力</small>':open(r)?'<small>勤務中</small>':`<small>${r.brk?'休'+r.brk+'分':'休なし'}</small>`);
+    if(r.note)m+=`<q>${esc(r.note)}</q>`;if(r.done)m+=CK}
+   return`<button class="c${cls}${r?.leave==='full'?' off':''}" data-f="e${k}" data-k="${k}"><u>${i===0||d.getDate()===1&&cfg.close?`<i>${d.getMonth()+1}/</i>`:''}${d.getDate()}</u>${m}</button>`}).join('')}${'<span class="g"></span>'.repeat(tail)}</div>`}
+ else $('list').innerHTML=`<div class="head"><span>日付</span><span>区分</span><span>開始</span><span>終了</span><span>休憩</span><span>実働</span><span>登録</span></div>`+P.ks.map(k=>{const{r,d,wd,h,x,cls,lost}=info(k),o=r||blank();
+  return`<div class="d${cls}"><span class="n">${d.getMonth()+1}/${d.getDate()}<small>${h?'祝':W[wd]}</small></span><span>${o.leave?`<span class="tag">${L[o.leave]}</span>`:''}</span><span>${o.start!=null?clk(o.start):''}</span><span>${lost?'<span class="miss">未入力</span>':o.end!=null?ck(o.end):''}</span><span>${brk(o)}</span><span>${x!=null?hm(x):''}</span>${full(r)?`<label><input type="checkbox" data-f="c${k}" data-c="${k}" ${r.done?'checked':''} ${ready?'':'disabled'} aria-label="${jd(k)}を登録済みにする"></label>`:'<span></span>'}${o.note?`<p>${esc(o.note)}</p>`:''}<button data-f="e${k}" data-k="${k}" aria-label="${jd(k)}を編集"></button></div>`}).join('');
+ if(f)document.querySelector(`[data-f="${f}"]`)?.focus({preventScroll:true})}
+const view=()=>{const v=location.hash==='#month'?'month':'punch';document.body.dataset.v=v;for(const b of $('tabs').children)b.setAttribute('aria-pressed',b.dataset.v===v)};
+for(const b of $('tabs').children)b.onclick=()=>{if(b.dataset.v==='month')location.hash='month';else location.hash='punch';view();scrollTo(0,0)};
+addEventListener('hashchange',view);view();
+function render(){panel();month()}
+
+$('go').onclick=()=>{const k=active(),r=days[k]||blank(),m=nowMin(k);
+ if(open(r))commit({[k]:patch(k,{end:m,brk:Math.min(r.brk??std(m-r.start,r.leave),m-r.start)})},`${clk(m)}に終了しました`);
+ else commit({[k]:patch(k,{start:m,end:null,brk:null})},`${clk(m)}に開始しました`)};
+$('list').onclick=e=>{const b=e.target.closest('[data-k]');if(b)edit(b.dataset.k)};
+$('list').onchange=async e=>{const k=e.target.dataset.c;if(!k)return;const on=e.target.checked;if(!await commit({[k]:{...days[k],done:on}},on?`${jd(k)}を登録済みにしました`:`${jd(k)}を未登録に戻しました`))render()};
+$('prev').onclick=()=>{off--;month()};$('next').onclick=()=>{off++;month()};$('now').onclick=()=>{off=0;month()};
+
+/* 編集 */
+const pm=v=>{const m=/^(\d\d):(\d\d)/.exec(v);return m?m[1]*60+ +m[2]:null};
+let bAuto=true,xT=false;
+function read(){if(edL==='full')return{start:null,end:null,brk:null};const s=pm($('es').value);let e=pm($('ee').value);if(s!=null&&e!=null&&e<=s)e+=1440;
+ if(bAuto)$('eb').value=s!=null&&e!=null?std(e-s,edL):'';
+ const b=$('eb').value===''?null:Math.round(+$('eb').value);return{start:s,end:e,brk:e==null&&b==null?null:b??0}}
+function check(){const o=read(),c=$('calc');let bad='',t='';
+ if(o.start==null&&o.end!=null)bad='開始時刻を入れてください';else if(o.brk<0||(o.end!=null&&o.brk>o.end-o.start))bad='休憩が勤務時間より長くなっています';
+ else if(o.end!=null)t=`実働 ${hm(o.end-o.start-o.brk)}${o.end>=1440?'（終了は翌日）':''}`;
+ c.textContent=bad||t;c.className=bad?'bad':'';return bad?null:o}
+function eseg(){seg($('eseg'),Object.entries(L),edL,v=>{edL=v;eseg();check()});$('times').hidden=edL==='full'}
+function edit(k,v){if(!ready)return;const r=days[k]||blank();ed=k;edL=v?v.l:r.leave;bAuto=v?v.a:r.brk==null;$('edt').textContent=jd(k);$('es').value=v?v.s:inp(r.start);$('ee').value=v?v.e:inp(r.end);$('eb').value=v?v.b:r.brk??'';$('en').value=v?v.n:r.note;$('ex').checked=v?v.x:r.done;xT=v?v.t:false;$('del').hidden=!days[k];eseg();check();if(!$('ed').open)$('ed').showModal()}
+$('ex').onchange=()=>{xT=true};$('eb').oninput=()=>{bAuto=false;check()};$('es').oninput=$('ee').oninput=check;
+$('ef').onsubmit=async e=>{e.preventDefault();const o=check();if(!o)return;const k=ed,n=patch(k,{...o,leave:edL,note:$('en').value.trim()});if(n&&xT)n.done=$('ex').checked;if(n&&!full(n))n.done=false;if(!n&&!days[k]){$('ed').close();return}if(await commit({[k]:n},`${jd(k)}を保存しました`))$('ed').close()};
+$('del').onclick=async()=>{const k=ed;if(await commit({[k]:null},`${jd(k)}の記録を消しました`))$('ed').close()};
+$('can').onclick=()=>$('ed').close();$('ed').onclose=()=>{ed=null};
+
+/* 設定 */
+$('setb').onclick=()=>{if(!ready)return;$('so').hidden=true;$('sb').value=cfg.brk;$('sc').value=cfg.close;$('sd').showModal()};$('sx').onclick=()=>$('sd').close();
+$('sf').onsubmit=async e=>{e.preventDefault();const c={brk:Math.min(240,Math.max(0,Math.round(+$('sb').value||0))),close:+$('sc').value};try{await queue(()=>api('settings',{settings:c}));cfg=c;LS.set('cfg',c);off=0;$('sd').close();render();toast('設定を保存しました')}catch(x){if(x.code==='unauthorized')return fail(x);toast('保存できませんでした。もう一度お試しください')}};
+
+$('sg').onclick=async()=>{try{const j=await queue(()=>api('code'));$('code').textContent=j.code.slice(0,4)+' '+j.code.slice(4);$('so').hidden=false}catch(x){fail(x);toast('コードを出せませんでした')}};
+$('sl').onclick=async()=>{if(n0()){await flush();if(n0()){toast('まだ保存されていない記録があるため、ログアウトできません');return}}if(!ses)return;try{await queue(()=>api('logout'))}catch{}for(const k of['days','cfg','pend'])LS.set(k,null);days={};pend={};signOut('ログアウトしました。')};
+const markAll=ks=>{const m={};for(const k of ks)if(full(days[k])&&!days[k].done)m[k]={...days[k],done:true};const n=Object.keys(m).length;if(n)commit(m,`${n}日分を登録済みにしました`)};
+$('mark').onclick=()=>markAll(period(off).ks);
+
+/* 前回の内容をすぐ出し、最新を読み込むまでは押せないようにする */
+if(navigator.standalone||matchMedia("(display-mode: standalone)").matches)$("cd").open=true;
+if(ses){for(const[k,v]of Object.entries(LS.get('days',{})))days[k]=norm(v);cfg={...cfg,...LS.get('cfg',{})};render();load()}else{render();signOut()}
+setInterval(()=>tick(),1000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden||!ses)return;render();if(Date.now()-loaded>60000)load()});
+addEventListener('online',()=>{if(ses)ready?flush():load()});
+}
+</script></body></html>
