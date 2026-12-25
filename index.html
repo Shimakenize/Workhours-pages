@@ -33,6 +33,8 @@ h1{font-size:16px;font-weight:700;margin-right:auto}
 #track u{position:absolute;top:-5px;height:28px;width:2px;background:var(--f)}
 #track span{position:absolute;top:24px;transform:translateX(-50%);font:600 15px/1.2 var(--num)}
 #go{display:block;width:100%;min-height:88px;border-radius:14px;background:var(--btn);color:var(--btnink);font-size:30px;font-weight:700;letter-spacing:.12em;margin-top:10px;transition:transform .1s}
+.pre{display:block;width:100%;min-height:52px;margin-top:12px;border:1.5px solid currentColor;border-radius:12px;font-weight:700;font-size:17px}
+.pre:active{transform:scale(.985)}
 #go:active{transform:scale(.985)}
 #result{display:flex;flex-wrap:wrap;align-items:end;gap:6px 28px;margin-top:6px}
 #result strong{display:block;font:800 44px/1 var(--num);font-variant-numeric:tabular-nums}
@@ -137,6 +139,7 @@ dialog h2{font-size:22px;margin-bottom:14px}
 <div id="clock">0:00</div>
 <div id="track" aria-hidden="true"></div>
 <button id="go" disabled>開始</button>
+<button id="quick" class="pre" hidden></button>
 <div id="result" hidden></div>
 <div class="row" id="brow" hidden><span>休憩</span><div class="seg" id="bseg"></div></div>
 <div class="row"><span>区分</span><div class="seg" id="lseg"></div></div>
@@ -152,7 +155,7 @@ dialog h2{font-size:22px;margin-bottom:14px}
 <nav id="tabs"><button data-v="punch">打刻</button><button data-v="month">月</button></nav>
 <dialog id="ed" aria-labelledby="edt"><form id="ef"><h2 id="edt"></h2>
 <div class="seg" id="eseg"></div>
-<div id="times"><div class="f"><label>開始<input type="time" id="es"></label><label>終了<input type="time" id="ee"></label></div>
+<div id="times"><button type="button" class="pre" id="eq"></button><div class="f"><label>開始<input type="time" id="es"></label><label>終了<input type="time" id="ee"></label></div>
 <label class="fl">休憩（分）<input type="number" id="eb" inputmode="numeric" min="0" max="720" step="1"></label></div>
 <label class="fl">備考<input id="en" maxlength="200" autocomplete="off"></label>
 <label class="chk" id="xl"><input type="checkbox" id="ex">会社のシステムに登録済み</label>
@@ -170,7 +173,7 @@ window.__CONFIG_URL__ = 'https://script.google.com/macros/s/AKfycbxEZFqGG6iAzMSb
 </script>
 <script>
 {
-const API=window.__CONFIG_URL__,CLIENT='116867531687-m9v5j4o0scfadp654hjsfuqt2qk9cusi.apps.googleusercontent.com',BUILD='2';
+const API=window.__CONFIG_URL__,CLIENT='116867531687-m9v5j4o0scfadp654hjsfuqt2qk9cusi.apps.googleusercontent.com',BUILD='3';
 const $=i=>document.getElementById(i),p2=n=>String(n).padStart(2,'0'),esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const W='日月火水木金土',L={'':'通常',full:'年休',am:'前半休',pm:'後半休'};
 const key=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`,dt=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
@@ -231,6 +234,10 @@ async function enter(action,o){$('lmsg').textContent='確認しています';try
 let gs=0;function gsi(){if(gs===2)return;if(window.google?.accounts?.id){gs=2;google.accounts.id.initialize({client_id:CLIENT,callback:r=>enter('login',{idToken:r.credential})});google.accounts.id.renderButton($('gbtn'),{theme:'outline',size:'large',text:'signin_with',locale:'ja',width:280});return}
  if(gs)return;gs=1;const e=document.createElement('script');e.src='https://accounts.google.com/gsi/client';e.async=true;e.onload=gsi;e.onerror=()=>{gs=0;e.remove();$('lmsg').textContent='Googleのログインボタンを読み込めませんでした。ページを開き直してください。'};document.head.append(e)}
 $('cf').onsubmit=e=>{e.preventDefault();enter('codeLogin',{code:$('cc').value});$('cc').value=''};
+/* 定時。区分ごとの一括入力の時刻 */
+const PRE={'':[540,1020],am:[780,1020],pm:[540,780]},pre=l=>PRE[l].map(hm).join('–')+'で入力';
+const isPre=(a,b)=>Object.values(PRE).some(p=>p[0]===a&&p[1]===b);
+const preset=l=>{const[a,b]=PRE[l];return{start:a,end:b,brk:std(b-a,l)}};
 const core=r=>r?[r.start,r.end,r.brk,r.leave,r.note].join('|'):'';
 const patch=(k,o)=>{const a=days[k]||blank(),r={...a,...o};if(core(a)!==core(r))r.done=false;return r.start==null&&r.end==null&&!r.leave&&!r.note?null:r};
 
@@ -251,6 +258,7 @@ let shown='';
 function panel(){const k=active(),r=days[k]||blank(),s=r.leave==='full'?'off':open(r)?'work':r.end!=null?'done':'idle';shown=k;
  $('punch').dataset.s=s;$('day').textContent=jd(k);if(s!=='work')$('st').textContent={off:'年休',done:'勤務終了',idle:'勤務前'}[s];
  const g=$('go');g.hidden=s==='off'||s==='done';g.textContent=s==='work'?'終了':'開始';g.disabled=!ready;
+ const q=$('quick');q.hidden=s!=='idle';q.disabled=!ready;if(s==='idle'){q.textContent=pre(r.leave);q.onclick=()=>commit({[k]:patch(k,preset(r.leave))},`${PRE[r.leave].map(hm).join('–')}で入力しました`)}
  const R=$('result');R.hidden=!g.hidden;
  if(s==='done')R.innerHTML=`<div><small>勤務</small><strong>${clk(r.start)}–${clk(r.end)}</strong></div><div><small>実働</small><strong>${hm(work(r))}</strong></div><button>修正</button>`;
  if(s==='off')R.innerHTML='<div><small>今日の勤務</small><strong>年休</strong></div><button>修正</button>';
@@ -258,7 +266,7 @@ function panel(){const k=active(),r=days[k]||blank(),s=r.leave==='full'?'off':op
  $('brow').hidden=r.start==null||s==='off';
  const cur=r.brk??std(Math.max(361,nowMin(k)-r.start),r.leave),opt=[...new Set([0,30,45,60,cfg.brk,cur])].sort((a,b)=>a-b);
  seg($('bseg'),opt.map(v=>[v,v?v+'分':'なし']),cur,v=>commit({[k]:patch(k,{brk:+v})},+v?`休憩を${v}分にしました`:'休憩をなしにしました'));
- seg($('lseg'),Object.entries(L),r.leave,v=>{if(v===r.leave)return;commit({[k]:patch(k,v==='full'?{leave:v,start:null,end:null,brk:null}:{leave:v})},`${L[v]}にしました`)});
+ seg($('lseg'),Object.entries(L),r.leave,v=>{if(v===r.leave)return;commit({[k]:patch(k,v==='full'?{leave:v,start:null,end:null,brk:null}:{leave:v,...(isPre(r.start,r.end)?preset(v):{})})},`${L[v]}にしました`)});
  for(const b of document.querySelectorAll('#bseg button,#lseg button'))b.disabled=!ready;
  const miss=Object.keys(days).filter(d=>d!==k&&open(days[d])).sort().pop(),w=$('warn');w.hidden=!miss;if(miss){w.textContent=`${jd(miss)}の終了時刻が未入力です。入力する`;w.onclick=()=>edit(miss)}
  tick(true)}
@@ -297,6 +305,8 @@ $('prev').onclick=()=>{off--;month()};$('next').onclick=()=>{off++;month()};$('n
 
 /* 編集 */
 const pm=v=>{const m=/^(\d\d):(\d\d)/.exec(v);return m?m[1]*60+ +m[2]:null};
+const fill=()=>{const p=preset(edL);$('es').value=inp(p.start);$('ee').value=inp(p.end);bAuto=true};
+$('eq').onclick=()=>{fill();check()};
 let bAuto=true,xT=false;
 function read(){if(edL==='full')return{start:null,end:null,brk:null};const s=pm($('es').value);let e=pm($('ee').value);if(s!=null&&e!=null&&e<=s)e+=1440;
  if(bAuto)$('eb').value=s!=null&&e!=null?std(e-s,edL):'';
@@ -305,7 +315,7 @@ function check(){const o=read(),c=$('calc');let bad='',t='';
  if(o.start==null&&o.end!=null)bad='開始時刻を入れてください';else if(o.brk<0||(o.end!=null&&o.brk>o.end-o.start))bad='休憩が勤務時間より長くなっています';
  else if(o.end!=null)t=`実働 ${hm(o.end-o.start-o.brk)}${o.end>=1440?'（終了は翌日）':''}`;
  c.textContent=bad||t;c.className=bad?'bad':'';return bad?null:o}
-function eseg(){seg($('eseg'),Object.entries(L),edL,v=>{edL=v;eseg();check()});$('times').hidden=edL==='full'}
+function eseg(){seg($('eseg'),Object.entries(L),edL,v=>{edL=v;const o=[pm($('es').value),pm($('ee').value)];if(v!=='full'&&(isPre(...o)||v&&o[0]==null&&o[1]==null))fill();eseg();check()});if(edL!=='full')$('eq').textContent=pre(edL);$('times').hidden=edL==='full'}
 function edit(k,v){if(!ready)return;const r=days[k]||blank();ed=k;edL=v?v.l:r.leave;bAuto=v?v.a:r.brk==null;$('edt').textContent=jd(k);$('es').value=v?v.s:inp(r.start);$('ee').value=v?v.e:inp(r.end);$('eb').value=v?v.b:r.brk??'';$('en').value=v?v.n:r.note;$('ex').checked=v?v.x:r.done;xT=v?v.t:false;$('del').hidden=!days[k];eseg();check();if(!$('ed').open)$('ed').showModal()}
 $('ex').onchange=()=>{xT=true};$('eb').oninput=()=>{bAuto=false;check()};$('es').oninput=$('ee').oninput=check;
 $('ef').onsubmit=async e=>{e.preventDefault();const o=check();if(!o)return;const k=ed,n=patch(k,{...o,leave:edL,note:$('en').value.trim()});if(n&&xT)n.done=$('ex').checked;if(n&&!full(n))n.done=false;if(!n&&!days[k]){$('ed').close();return}if(await commit({[k]:n},`${jd(k)}を保存しました`))$('ed').close()};
